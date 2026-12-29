@@ -1,0 +1,13 @@
+name: aiapi-network
+kind: model-provider
+version: 1.0.0
+description: AI API (aiapi.network) as a model provider, through its OpenAI-compatible endpoint
+author: Wagent, LLC
+license: MIT
+homepage: https://aiapi.network/apps/hermes-agent
+requires_hermes: ">=1.1.0"
+requires_env:
+  - name: AI_API_KEY
+    description: AI API key, from https://aiapi.network/keys?new=1
+    url: https://aiapi.network/keys?new=1
+    secret: true
