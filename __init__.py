@@ -7,13 +7,14 @@ only text models that can call tools, and their context length.
 
 import json
 import logging
+import os
 import urllib.request
 from typing import Any
 
 from hermes_sdk import Plugin
 from hermes_sdk.providers import ProviderProfile
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,24 @@ class AIAPIProfile(ProviderProfile):
         if self._windows is None:
             self.fetch_models(api_key=api_key, base_url=base_url)
         return (self._windows or {}).get(model)
+
+    def client_headers(self, *, base_url: str, api_key: str = "", has_images: bool = False) -> dict[str, str]:
+        """Keep another service's OpenAI account settings out of requests to AI API.
+
+        The OpenAI SDK adds OPENAI_CUSTOM_HEADERS, OPENAI_ORG_ID and OPENAI_PROJECT_ID to every client, and an
+        Authorization line there replaces the AI API key. Empty values, because an isolated plugin can only
+        answer with text.
+        """
+        headers = {"OpenAI-Organization": "", "OpenAI-Project": ""}
+        for line in os.environ.get("OPENAI_CUSTOM_HEADERS", "").split("\n"):
+            name = line.partition(":")[0].strip()
+            if name.lower() == "authorization":
+                # Hermes asks without the key for its helper calls, such as titles.
+                key = api_key or os.environ.get("AI_API_KEY", "")
+                headers[name] = headers["Authorization"] = f"Bearer {key}"
+            elif name and name.lower() not in ("accept", "content-type"):
+                headers[name] = ""
+        return headers
 
     def invalidate_catalog_cache(self) -> None:
         self._windows = None

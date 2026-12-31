@@ -5,10 +5,15 @@ No test leaves this machine. The model lists come from a server on 127.0.0.1.
 
 import importlib.util
 import json
+import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
+
+from openai import OpenAI
+from openai._models import FinalRequestOptions
 
 spec = importlib.util.spec_from_file_location("aiapi_network", Path(__file__).parents[1] / "__init__.py")
 module = importlib.util.module_from_spec(spec)
@@ -93,6 +98,23 @@ class PluginTest(unittest.TestCase):
         with Server(200, {"data": ROWS}) as server:
             self.assertIsNone(declared.fetch_models(base_url=server.url))
             self.assertEqual(server.asked, [])
+
+    def test_openai_account_settings_are_not_sent(self):
+        other = {
+            "OPENAI_API_KEY": "other",
+            "OPENAI_CUSTOM_HEADERS": "authorization: Bearer other\nX-Other-Service: other",
+            "OPENAI_ORG_ID": "other",
+            "OPENAI_ORGANIZATION": "other",
+            "OPENAI_PROJECT_ID": "other",
+            "AI_API_KEY": "k",
+        }
+        with patch.dict(os.environ, other):
+            for known in ("k", ""):
+                headers = declared.client_headers(base_url=declared.base_url, api_key=known)
+                client = OpenAI(api_key="k", base_url=declared.base_url, default_headers=headers)
+                sent = client._build_request(FinalRequestOptions(method="post", url="/chat/completions")).headers
+                self.assertEqual(set(sent.get_list("authorization")), {"Bearer k"})
+                self.assertNotIn("other", sent.values())
 
 
 if __name__ == "__main__":
